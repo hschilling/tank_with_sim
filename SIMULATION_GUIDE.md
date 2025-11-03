@@ -11,7 +11,7 @@ motor.configure(config, ...);
 
 // 2. SIMULATION SETUP (only in constructor)
 if (RobotBase.isSimulation()) {
-    m_sim = new SomeWPILibSim(...);
+    sim = new SomeWPILibSim(...);
 }
 
 // 3. CONTROL (same for real and sim)
@@ -22,16 +22,16 @@ motor.set(speed);  // or motor.setVoltage(volts);
 public void simulationPeriodic() {
     // Get what you commanded
     double voltage = motor.getAppliedOutput() * 12.0;
-    
+
     // Update simulation
-    m_sim.setInput(voltage);
-    m_sim.update(0.020);
+    sim.setInput(voltage);
+    sim.update(0.020);
 }
 
 // 5. READING VALUES - BRANCH FOR REAL VS SIM
 public double getValue() {
     if (RobotBase.isSimulation()) {
-        return m_sim.getSimulatedValue();
+        return sim.getSimulatedValue();
     }
     return motor.getEncoder().getPosition();
 }
@@ -128,7 +128,7 @@ DCMotor.getFalcon500(numMotors)
 
 ### ❌ Nothing happens in simulation
 - [ ] Is `simulationPeriodic()` being called?
-- [ ] Is `m_sim.update(0.020)` being called?
+- [ ] Is `sim.update(0.020)` being called?
 - [ ] Are you checking `RobotBase.isSimulation()`?
 - [ ] Is voltage actually being applied? (check `getAppliedOutput()`)
 
@@ -145,7 +145,7 @@ DCMotor.getFalcon500(numMotors)
 - [ ] Are you using the right motor model? (NEO vs. CIM vs. Falcon)
 
 ### ❌ Encoders stuck at zero
-- [ ] Are you reading from `m_sim` in simulation?
+- [ ] Are you reading from `sim` in simulation?
 - [ ] Did you forget the `if (RobotBase.isSimulation())` check?
 - [ ] Is the simulation actually running? (check other telemetry)
 
@@ -163,7 +163,7 @@ SmartDashboard.putBoolean("Sub/Is Simulation", RobotBase.isSimulation());
 ### Sim-Specific Telemetry
 Add in `simulationPeriodic()`:
 ```java
-SmartDashboard.putNumber("Sub/Sim Current", m_sim.getCurrentDrawAmps());
+SmartDashboard.putNumber("Sub/Sim Current", sim.getCurrentDrawAmps());
 SmartDashboard.putNumber("Sub/Sim Voltage", appliedVoltage);
 ```
 

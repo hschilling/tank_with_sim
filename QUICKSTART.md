@@ -115,18 +115,18 @@ In `RobotContainer_Complete.java`, comment/uncomment in `configureDefaultCommand
 
 ```java
 // Tank Drive (default)
-m_drive.setDefaultCommand(
-    m_drive.tankDriveCommand(
-        () -> -m_driverController.getLeftY(),
-        () -> -m_driverController.getRightY()
+drive.setDefaultCommand(
+    drive.tankDriveCommand(
+        () -> -driverController.getLeftY(),
+        () -> -driverController.getRightY()
     )
 );
 
 // Arcade Drive (uncomment to use)
-// m_drive.setDefaultCommand(
-//     m_drive.arcadeDriveCommand(
-//         () -> -m_driverController.getLeftY(),
-//         () -> -m_driverController.getRightX()
+// drive.setDefaultCommand(
+//     drive.arcadeDriveCommand(
+//         () -> -driverController.getLeftY(),
+//         () -> -driverController.getRightX()
 //     )
 // );
 ```
@@ -146,12 +146,12 @@ When you run simulation:
 
 **Old way:**
 ```java
-new TankDriveCommand(m_drive, () -> left, () -> right)
+new TankDriveCommand(drive, () -> left, () -> right)
 ```
 
 **New way (2024+ recommended):**
 ```java
-m_drive.tankDriveCommand(() -> left, () -> right)
+drive.tankDriveCommand(() -> left, () -> right)
 ```
 
 Commands are created from the subsystem - no separate files needed!

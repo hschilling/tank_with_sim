@@ -32,19 +32,19 @@ The `DifferentialDrivetrainSim` class models the physics of a differential drive
 
 ```java
 // 1. Get motor outputs from SparkMax
-double leftVolts = m_leftLeader.getAppliedOutput() * 12.0;
-double rightVolts = m_rightLeader.getAppliedOutput() * 12.0;
+double leftVolts = leftLeader.getAppliedOutput() * 12.0;
+double rightVolts = rightLeader.getAppliedOutput() * 12.0;
 
 // 2. Feed voltages to simulation
-m_driveSim.setInputs(leftVolts, rightVolts);
+driveSim.setInputs(leftVolts, rightVolts);
 
 // 3. Update physics (20ms timestep)
-m_driveSim.update(0.020);
+driveSim.update(0.020);
 
 // 4. Read simulated values
-double leftPos = m_driveSim.getLeftPositionMeters();
-double rightPos = m_driveSim.getRightPositionMeters();
-Rotation2d heading = m_driveSim.getHeading();
+double leftPos = driveSim.getLeftPositionMeters();
+double rightPos = driveSim.getRightPositionMeters();
+Rotation2d heading = driveSim.getHeading();
 ```
 
 ## Command Factory Pattern
@@ -74,15 +74,15 @@ Benefits of command factories:
 Usage in RobotContainer:
 ```java
 // Set default command using factory method
-m_drive.setDefaultCommand(
-    m_drive.tankDriveCommand(
-        () -> -m_driverController.getLeftY(),
-        () -> -m_driverController.getRightY()
+drive.setDefaultCommand(
+    drive.tankDriveCommand(
+        () -> -driverController.getLeftY(),
+        () -> -driverController.getRightY()
     )
 );
 
 // Use in button bindings
-m_driverController.back().onTrue(m_drive.resetGyroCommand());
+driverController.back().onTrue(drive.resetGyroCommand());
 ```
 
 ## Configuration Guide
@@ -137,8 +137,8 @@ VELOCITY_CONVERSION = POSITION_CONVERSION / 60  // RPM to m/s
 ### Pigeon2 IMU Simulation
 The Pigeon2 IMU is automatically simulated using CTRE's Phoenix 6 simulation API:
 ```java
-m_pigeonSim = m_pigeon.getSimState();
-m_pigeonSim.setRawYaw(m_driveSim.getHeading().getDegrees());
+pigeonSim = pigeon.getSimState();
+pigeonSim.setRawYaw(driveSim.getHeading().getDegrees());
 ```
 
 The Pigeon2 provides:
@@ -159,9 +159,9 @@ The code uses `RobotBase.isSimulation()` to branch:
 ```java
 public double getLeftDistanceMeters() {
     if (RobotBase.isSimulation()) {
-        return m_driveSim.getLeftPositionMeters();
+        return driveSim.getLeftPositionMeters();
     }
-    return m_leftEncoder.getPosition();
+    return leftEncoder.getPosition();
 }
 ```
 
@@ -209,14 +209,14 @@ The subsystem publishes to SmartDashboard:
 ### Voltage Control
 For advanced control (like feedforward), use voltage mode:
 ```java
-m_drive.tankDriveVolts(leftVolts, rightVolts);
+drive.tankDriveVolts(leftVolts, rightVolts);
 ```
 
 ### Trajectory Following
 This drivetrain is ready for trajectory following:
 ```java
-DifferentialDriveWheelSpeeds speeds = m_drive.getWheelSpeeds();
-Pose2d pose = m_drive.getPose();
+DifferentialDriveWheelSpeeds speeds = drive.getWheelSpeeds();
+Pose2d pose = drive.getPose();
 // Use with RamseteController
 ```
 
@@ -237,10 +237,10 @@ dependencies {
     // WPILib
     implementation wpi.java.deps.wpilib()
     implementation wpi.java.vendor.java()
-    
+
     // REVLib for SparkMax
     implementation 'com.revrobotics.frc:REVLib-java:2025.0.0'
-    
+
     // CTRE Phoenix 6 for Pigeon2
     implementation 'com.ctre.phoenix6:wpiapi-java:25.0.0'
 }
@@ -264,16 +264,16 @@ https://maven.ctr-electronics.com/release/com/ctre/phoenix6/latest/Phoenix6-frc2
 - Lower MOI = faster turning
 
 ### Encoders always read zero
-- Make sure you're reading from `m_driveSim` in simulation, not real encoders
+- Make sure you're reading from `driveSim` in simulation, not real encoders
 - Check `RobotBase.isSimulation()` branching logic
 
 ### Field2d widget not showing up
 - Make sure you've added "Field" to SmartDashboard
 - Check that odometry is being updated in `periodic()`
-- Verify `m_field.setRobotPose()` is being called
+- Verify `field.setRobotPose()` is being called
 
 ### Gyro not working in sim
-- Ensure `m_gyroSim.setAngle()` is called in `simulationPeriodic()`
+- Ensure `gyroSim.setAngle()` is called in `simulationPeriodic()`
 - Note: Gyro angle is negated (check your robot's convention)
 
 ## Tuning Your Simulation
@@ -310,15 +310,15 @@ Trajectory trajectory = TrajectoryGenerator.generateTrajectory(...);
 // Follow with RamseteCommand
 RamseteCommand ramseteCommand = new RamseteCommand(
     trajectory,
-    m_drive::getPose,
+    drive::getPose,
     new RamseteController(),
     new SimpleMotorFeedforward(...),
-    m_driveKinematics,
-    m_drive::getWheelSpeeds,
+    driveKinematics,
+    drive::getWheelSpeeds,
     new PIDController(...),
     new PIDController(...),
-    m_drive::tankDriveVolts,
-    m_drive
+    drive::tankDriveVolts,
+    drive
 );
 ```
 

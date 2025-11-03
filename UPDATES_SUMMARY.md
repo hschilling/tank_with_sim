@@ -11,17 +11,17 @@
 - Import `com.ctre.phoenix6.sim.Pigeon2SimState` for simulation
 - Added `PIGEON_ID` constant (default: 9)
 - Updated all gyro-related methods to use Pigeon2 API
-- Simulation now uses `m_pigeonSim.setRawYaw()` instead of `m_gyroSim.setAngle()`
+- Simulation now uses `pigeonSim.setRawYaw()` instead of `gyroSim.setAngle()`
 
 **Key Differences**:
 ```java
 // Old (ADXRS450)
-m_gyro = new ADXRS450_Gyro();
-Rotation2d.fromDegrees(-m_gyro.getAngle());  // Had to negate
+gyro = new ADXRS450_Gyro();
+Rotation2d.fromDegrees(-gyro.getAngle());  // Had to negate
 
 // New (Pigeon2)
-m_pigeon = new Pigeon2(PIGEON_ID);
-m_pigeon.getRotation2d();  // Returns Rotation2d directly, no negation needed
+pigeon = new Pigeon2(PIGEON_ID);
+pigeon.getRotation2d();  // Returns Rotation2d directly, no negation needed
 ```
 
 ### 2. Implemented Command Factory Pattern
@@ -48,19 +48,19 @@ m_pigeon.getRotation2d();  // Returns Rotation2d directly, no negation needed
 **Usage Comparison**:
 ```java
 // Old way (separate command class)
-m_drive.setDefaultCommand(
+drive.setDefaultCommand(
     new TankDriveCommand(
-        m_drive,
-        () -> -m_driverController.getLeftY(),
-        () -> -m_driverController.getRightY()
+        drive,
+        () -> -driverController.getLeftY(),
+        () -> -driverController.getRightY()
     )
 );
 
 // New way (command factory)
-m_drive.setDefaultCommand(
-    m_drive.tankDriveCommand(
-        () -> -m_driverController.getLeftY(),
-        () -> -m_driverController.getRightY()
+drive.setDefaultCommand(
+    drive.tankDriveCommand(
+        () -> -driverController.getLeftY(),
+        () -> -driverController.getRightY()
     )
 );
 ```

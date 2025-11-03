@@ -31,61 +31,61 @@ import frc.robot.subsystems.ShooterSubsystem;
 
 public class RobotContainer {
     // Subsystems
-    private final DriveSubsystem m_drive = new DriveSubsystem();
-    private final ShooterSubsystem m_shooter = new ShooterSubsystem();
-    
+    private final DriveSubsystem drive = new DriveSubsystem();
+    private final ShooterSubsystem shooter = new ShooterSubsystem();
+
     // Controllers
-    private final CommandXboxController m_driverController = new CommandXboxController(0);
-    private final CommandXboxController m_operatorController = new CommandXboxController(1);
-    
+    private final CommandXboxController driverController = new CommandXboxController(0);
+    private final CommandXboxController operatorController = new CommandXboxController(1);
+
     public RobotContainer() {
         configureDefaultCommands();
         configureBindings();
     }
-    
+
     private void configureDefaultCommands() {
         // Tank drive as default (using command factory)
-        m_drive.setDefaultCommand(
-            m_drive.tankDriveCommand(
-                () -> -m_driverController.getLeftY(),
-                () -> -m_driverController.getRightY()
+        drive.setDefaultCommand(
+            drive.tankDriveCommand(
+                () -> -driverController.getLeftY(),
+                () -> -driverController.getRightY()
             )
         );
-        
+
         // Alternative: Arcade drive
-        // m_drive.setDefaultCommand(
-        //     m_drive.arcadeDriveCommand(
-        //         () -> -m_driverController.getLeftY(),
-        //         () -> -m_driverController.getRightX()
+        // drive.setDefaultCommand(
+        //     drive.arcadeDriveCommand(
+        //         () -> -driverController.getLeftY(),
+        //         () -> -driverController.getRightX()
         //     )
         // );
     }
-    
+
     private void configureBindings() {
         // === DRIVER CONTROLS ===
-        m_driverController.back().onTrue(m_drive.resetGyroCommand());
-        m_driverController.start().onTrue(
-            m_drive.resetOdometryCommand(new Pose2d())
+        driverController.back().onTrue(drive.resetGyroCommand());
+        driverController.start().onTrue(
+            drive.resetOdometryCommand(new Pose2d())
         );
-        
+
         // === OPERATOR CONTROLS ===
-        m_operatorController.rightTrigger()
-            .whileTrue(m_shooter.runShooterCommand(1.0));
-        m_operatorController.leftTrigger()
-            .whileTrue(m_shooter.runShooterCommand(0.5));
-        m_operatorController.a()
-            .whileTrue(m_shooter.runShooterCommand(0.75));
+        operatorController.rightTrigger()
+            .whileTrue(shooter.runShooterCommand(1.0));
+        operatorController.leftTrigger()
+            .whileTrue(shooter.runShooterCommand(0.5));
+        operatorController.a()
+            .whileTrue(shooter.runShooterCommand(0.75));
     }
-    
+
     public Command getAutonomousCommand() {
         return Commands.sequence(
             // Drive forward
-            Commands.run(() -> m_drive.arcadeDrive(0.5, 0), m_drive)
+            Commands.run(() -> drive.arcadeDrive(0.5, 0), drive)
                 .withTimeout(2.0),
-            m_drive.stopCommand(),
-            
+            drive.stopCommand(),
+
             // Shoot
-            m_shooter.runShooterCommand(0.8).withTimeout(3.0)
+            shooter.runShooterCommand(0.8).withTimeout(3.0)
         );
     }
 }
@@ -107,7 +107,7 @@ public Command runShooterCommand(double speed) {
 }
 
 // In RobotContainer
-m_shooter.runShooterCommand(0.8);
+shooter.runShooterCommand(0.8);
 ```
 
 **Types of command factories:**
@@ -120,9 +120,9 @@ m_shooter.runShooterCommand(0.8);
 Suppliers allow commands to read values dynamically:
 
 ```java
-m_drive.tankDriveCommand(
-    () -> -m_driverController.getLeftY(),  // Supplier reads continuously
-    () -> -m_driverController.getRightY()
+drive.tankDriveCommand(
+    () -> -driverController.getLeftY(),  // Supplier reads continuously
+    () -> -driverController.getRightY()
 )
 ```
 
@@ -135,9 +135,9 @@ Read from sim or real hardware automatically:
 ```java
 public double getLeftDistanceMeters() {
     if (RobotBase.isSimulation()) {
-        return m_driveSim.getLeftPositionMeters();
+        return driveSim.getLeftPositionMeters();
     }
-    return m_leftEncoder.getPosition();
+    return leftEncoder.getPosition();
 }
 ```
 
@@ -210,7 +210,7 @@ public Command newActionCommand(double param) {
 }
 
 // Use in RobotContainer
-m_subsystem.newActionCommand(0.5);
+subsystem.newActionCommand(0.5);
 ```
 
 ### Testing in Simulation
@@ -236,20 +236,20 @@ m_subsystem.newActionCommand(0.5);
 ```java
 // Parallel (both at once)
 Commands.parallel(
-    m_drive.tankDriveCommand(...),
-    m_shooter.runShooterCommand(0.8)
+    drive.tankDriveCommand(...),
+    shooter.runShooterCommand(0.8)
 );
 
 // Sequence (one after another)
 Commands.sequence(
-    m_drive.stopCommand(),
-    m_shooter.runShooterCommand(0.8).withTimeout(2),
-    m_drive.tankDriveCommand(...)
+    drive.stopCommand(),
+    shooter.runShooterCommand(0.8).withTimeout(2),
+    drive.tankDriveCommand(...)
 );
 
 // Race (first to finish cancels others)
 Commands.race(
-    m_shooter.runShooterCommand(0.8),
+    shooter.runShooterCommand(0.8),
     Commands.waitSeconds(5)
 );
 ```
@@ -259,21 +259,21 @@ Commands.race(
 For simple actions, create commands inline:
 
 ```java
-m_driverController.x()
+driverController.x()
     .onTrue(Commands.runOnce(() -> System.out.println("X pressed!")));
 
-m_driverController.y()
-    .whileTrue(Commands.run(() -> m_drive.arcadeDrive(0.3, 0), m_drive));
+driverController.y()
+    .whileTrue(Commands.run(() -> drive.arcadeDrive(0.3, 0), drive));
 ```
 
 ### Conditional Commands
 
 ```java
 // Run different commands based on condition
-m_driverController.a()
+driverController.a()
     .onTrue(Commands.either(
-        m_shooter.runShooterCommand(1.0),  // If true
-        m_shooter.runShooterCommand(0.5),  // If false
+        shooter.runShooterCommand(1.0),  // If true
+        shooter.runShooterCommand(0.5),  // If false
         () -> isHighSpeed()                 // Condition
     ));
 ```
@@ -286,7 +286,7 @@ m_driverController.a()
 
 ### "Command not running"
 **Problem**: Button binding not working
-**Solution**: 
+**Solution**:
 - Check button trigger (`.onTrue()` vs `.whileTrue()`)
 - Verify controller port numbers
 - Test controller in Driver Station
@@ -296,7 +296,7 @@ m_driverController.a()
 **Solution**:
 - Check `simulationPeriodic()` is being called
 - Verify voltage is being applied (check telemetry)
-- Ensure `m_sim.update(0.020)` is called
+- Ensure `sim.update(0.020)` is called
 
 ### "Encoders reading wrong units"
 **Problem**: Position is in rotations, not meters

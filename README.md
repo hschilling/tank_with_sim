@@ -31,17 +31,17 @@ The key to REVLib simulation is understanding that **SparkMax controllers work i
 
 ```java
 // 1. Set motor speed (works same in real and sim)
-m_motor.set(speed);
+motor.set(speed);
 
 // 2. In simulationPeriodic(), get the applied output
-double voltage = m_motor.getAppliedOutput() * 12.0;
+double voltage = motor.getAppliedOutput() * 12.0;
 
 // 3. Apply voltage to WPILib simulation model
-m_flywheelSim.setInputVoltage(voltage);
-m_flywheelSim.update(0.020);
+flywheelSim.setInputVoltage(voltage);
+flywheelSim.update(0.020);
 
 // 4. Read simulated values
-double rpm = m_flywheelSim.getAngularVelocityRPM();
+double rpm = flywheelSim.getAngularVelocityRPM();
 ```
 
 ## Important Configuration Notes
@@ -75,7 +75,7 @@ dependencies {
     // WPILib
     implementation wpi.java.deps.wpilib()
     implementation wpi.java.vendor.java()
-    
+
     // REVLib
     implementation 'com.revrobotics.frc:REVLib-java:2025.0.0'
 }
@@ -102,7 +102,7 @@ The `RobotBase.isSimulation()` check allows the same code to:
 ## Common Issues
 
 ### "No simulation data showing"
-- Make sure you're calling `m_flywheelSim.update(0.020)` in `simulationPeriodic()`
+- Make sure you're calling `flywheelSim.update(0.020)` in `simulationPeriodic()`
 - Check that SmartDashboard/Shuffleboard is connected
 
 ### "Motor doesn't spin in sim"
@@ -138,12 +138,12 @@ Benefits:
 Usage in RobotContainer:
 ```java
 // Old way (separate command class)
-m_operatorController.a()
-    .whileTrue(new RunShooter(m_shooter, 0.75));
+operatorController.a()
+    .whileTrue(new RunShooter(shooter, 0.75));
 
 // New way (command factory)
-m_operatorController.a()
-    .whileTrue(m_shooter.runShooterCommand(0.75));
+operatorController.a()
+    .whileTrue(shooter.runShooterCommand(0.75));
 ```
 
 ## Extending This Example
@@ -151,7 +151,7 @@ m_operatorController.a()
 ### Add Closed-Loop Control
 Replace open-loop with velocity PID:
 ```java
-m_motor.getPIDController().setReference(targetRPM, 
+motor.getPIDController().setReference(targetRPM,
     ControlType.kVelocity);
 ```
 
