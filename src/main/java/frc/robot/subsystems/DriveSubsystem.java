@@ -1,7 +1,14 @@
 package frc.robot.subsystems;
 
-import com.ctre.phoenix6.hardware.Pigeon2;
-import com.ctre.phoenix6.sim.Pigeon2SimState;
+/**
+ * Tank drive subsystem with encoder-only odometry.
+ *
+ * <p>REAL ROBOT: Uses only wheel encoders for odometry (no gyro). This means heading estimation is
+ * based on the difference between left and right wheel distances. Less accurate for turning but
+ * functional.
+ *
+ * <p>SIMULATION: Includes a simulated gyro for realistic behavior in sim.
+ */
 import com.revrobotics.RelativeEncoder;
 import com.revrobotics.spark.SparkLowLevel.MotorType;
 import com.revrobotics.spark.SparkMax;
@@ -14,8 +21,10 @@ import edu.wpi.first.math.kinematics.DifferentialDriveOdometry;
 import edu.wpi.first.math.kinematics.DifferentialDriveWheelSpeeds;
 import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.math.util.Units;
+import edu.wpi.first.wpilibj.AnalogGyro;
 import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj.drive.DifferentialDrive;
+import edu.wpi.first.wpilibj.simulation.AnalogGyroSim;
 import edu.wpi.first.wpilibj.simulation.DifferentialDrivetrainSim;
 import edu.wpi.first.wpilibj.smartdashboard.Field2d;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
@@ -34,8 +43,8 @@ public class DriveSubsystem extends SubsystemBase {
     private final RelativeEncoder leftEncoder;
     private final RelativeEncoder rightEncoder;
 
-    // IMU
-    private final Pigeon2 pigeon;
+    // Gyro (simulation only - real robot uses encoder-only odometry)
+    private AnalogGyro gyro;
 
     // Drive
     private final DifferentialDrive drive;
@@ -45,7 +54,7 @@ public class DriveSubsystem extends SubsystemBase {
 
     // Simulation
     private DifferentialDrivetrainSim driveSim;
-    private Pigeon2SimState pigeonSim;
+    private AnalogGyroSim gyroSim;
     private final Field2d field;
 
     // Track commanded values for simulation (getAppliedOutput doesn't work reliably in sim)
@@ -57,22 +66,14 @@ public class DriveSubsystem extends SubsystemBase {
     private static final int LEFT_FOLLOWER_ID = 2;
     private static final int RIGHT_LEADER_ID = 3;
     private static final int RIGHT_FOLLOWER_ID = 4;
-    private static final int PIGEON_ID = 9; // TODO CAN ID for Pigeon2
 
     // Physical constants
-    private static final double WHEEL_DIAMETER_METERS =
-            Units.inchesToMeters(6.0); // TODO are they 6 inches?
-    private static final double GEAR_RATIO =
-            10.71; // Standard WCP SS gearbox  // what is the gearbox? TODO
-    private static final double TRACK_WIDTH_METERS =
-            Units.inchesToMeters(26.0); // TODO what is correct?
-    private static final double ROBOT_MASS_KG = 60; // kg   // TODO any idea?
-    private static final double ROBOT_MOI =
-            7.5; // kg*m^2 (moment of inertia)  // TODO can estimate it
+    private static final double WHEEL_DIAMETER_METERS = Units.inchesToMeters(7.0);
+    private static final double GEAR_RATIO = 10.71; // Standard WCP SS gearbox
+    private static final double TRACK_WIDTH_METERS = Units.inchesToMeters(26.0);
 
-    // Input Control constants
+    // Control constants
     private static final double JOYSTICK_DEADBAND = 0.05; // 5% deadband
-    private static final boolean DOUBLE_INPUTS = false;
 
     // Conversion factor: rotations to meters
     private static final double POSITION_CONVERSION_FACTOR =
@@ -81,7 +82,9 @@ public class DriveSubsystem extends SubsystemBase {
     // Conversion factor: RPM to meters per second
     private static final double VELOCITY_CONVERSION_FACTOR = POSITION_CONVERSION_FACTOR / 60.0;
 
-    private static final int CURRENT_LIMIT = 50;
+    // Simulation constants
+    private static final double ROBOT_MASS_KG = 60; // kg
+    private static final double ROBOT_MOI = 7.5; // kg*m^2 (moment of inertia)
 
     public DriveSubsystem() {
         // Initialize motors
@@ -93,7 +96,7 @@ public class DriveSubsystem extends SubsystemBase {
         // Configure left side
         SparkMaxConfig leftConfig = new SparkMaxConfig();
         leftConfig.idleMode(IdleMode.kBrake);
-        leftConfig.smartCurrentLimit(CURRENT_LIMIT);
+        leftConfig.smartCurrentLimit(40);
         leftConfig.inverted(false);
         leftConfig.encoder.positionConversionFactor(POSITION_CONVERSION_FACTOR);
         leftConfig.encoder.velocityConversionFactor(VELOCITY_CONVERSION_FACTOR);
@@ -105,9 +108,9 @@ public class DriveSubsystem extends SubsystemBase {
 
         // Configure left follower
         SparkMaxConfig leftFollowerConfig = new SparkMaxConfig();
-        leftFollowerConfig.follow(leftLeader, false); // TODO is this correct?
+        leftFollowerConfig.follow(leftLeader, false);
         leftFollowerConfig.idleMode(IdleMode.kBrake);
-        leftFollowerConfig.smartCurrentLimit(CURRENT_LIMIT);
+        leftFollowerConfig.smartCurrentLimit(40);
 
         leftFollower.configure(
                 leftFollowerConfig,
@@ -117,7 +120,7 @@ public class DriveSubsystem extends SubsystemBase {
         // Configure right side (inverted)
         SparkMaxConfig rightConfig = new SparkMaxConfig();
         rightConfig.idleMode(IdleMode.kBrake);
-        rightConfig.smartCurrentLimit(CURRENT_LIMIT);
+        rightConfig.smartCurrentLimit(40);
         rightConfig.inverted(true); // Right side is typically inverted
         rightConfig.encoder.positionConversionFactor(POSITION_CONVERSION_FACTOR);
         rightConfig.encoder.velocityConversionFactor(VELOCITY_CONVERSION_FACTOR);
@@ -131,7 +134,7 @@ public class DriveSubsystem extends SubsystemBase {
         SparkMaxConfig rightFollowerConfig = new SparkMaxConfig();
         rightFollowerConfig.follow(rightLeader, false);
         rightFollowerConfig.idleMode(IdleMode.kBrake);
-        rightFollowerConfig.smartCurrentLimit(CURRENT_LIMIT);
+        rightFollowerConfig.smartCurrentLimit(40);
 
         rightFollower.configure(
                 rightFollowerConfig,
@@ -142,16 +145,15 @@ public class DriveSubsystem extends SubsystemBase {
         leftEncoder = leftLeader.getEncoder();
         rightEncoder = rightLeader.getEncoder();
 
-        // Initialize Pigeon2 IMU
-        pigeon = new Pigeon2(PIGEON_ID);
-        pigeon.reset();
-
         // Initialize drive
         drive = new DifferentialDrive(leftLeader, rightLeader);
 
         // Initialize simulation BEFORE odometry (odometry calls getGyroRotation2d which needs
         // driveSim)
         if (RobotBase.isSimulation()) {
+            // Create gyro only in simulation
+            gyro = new AnalogGyro(0);
+
             driveSim =
                     new DifferentialDrivetrainSim(
                             DCMotor.getNEO(2), // 2 NEO motors per side
@@ -163,10 +165,8 @@ public class DriveSubsystem extends SubsystemBase {
                             null // No measurement noise (can add later)
                             );
 
-            pigeonSim = pigeon.getSimState();
+            gyroSim = new AnalogGyroSim(gyro);
         }
-
-        resetEncoders();
 
         // Initialize odometry (now safe to call getGyroRotation2d)
         odometry =
@@ -177,8 +177,7 @@ public class DriveSubsystem extends SubsystemBase {
         field = new Field2d();
         SmartDashboard.putData("Field", field);
 
-        // so we can see what command is running on the DriveSubsystem
-        SmartDashboard.putData("DriveSubsystem", this);
+        resetEncoders();
     }
 
     /**
@@ -192,7 +191,7 @@ public class DriveSubsystem extends SubsystemBase {
         leftSpeed = MathUtil.applyDeadband(leftSpeed, JOYSTICK_DEADBAND);
         rightSpeed = MathUtil.applyDeadband(rightSpeed, JOYSTICK_DEADBAND);
 
-        drive.tankDrive(leftSpeed, rightSpeed, DOUBLE_INPUTS);
+        drive.tankDrive(leftSpeed, rightSpeed, false);
 
         // Track commanded values for simulation
         leftCommandedOutput = leftSpeed;
@@ -200,7 +199,7 @@ public class DriveSubsystem extends SubsystemBase {
     }
 
     /**
-     * Arcade drive control - using robot coordinate system axes for var names
+     * Arcade drive control
      *
      * @param xSpeed Forward speed from -1.0 to 1.0
      * @param zRotation Rotation speed from -1.0 to 1.0
@@ -210,7 +209,7 @@ public class DriveSubsystem extends SubsystemBase {
         xSpeed = MathUtil.applyDeadband(xSpeed, JOYSTICK_DEADBAND);
         zRotation = MathUtil.applyDeadband(zRotation, JOYSTICK_DEADBAND);
 
-        drive.arcadeDrive(xSpeed, zRotation, DOUBLE_INPUTS);
+        drive.arcadeDrive(xSpeed, zRotation, false);
 
         // DifferentialDrive computes left/right from arcade inputs
         // We need to track these for simulation
@@ -224,6 +223,22 @@ public class DriveSubsystem extends SubsystemBase {
 
         leftCommandedOutput = leftSpeed;
         rightCommandedOutput = rightSpeed;
+    }
+
+    /**
+     * Drive with voltage
+     *
+     * @param leftVolts Left side voltage
+     * @param rightVolts Right side voltage
+     */
+    public void tankDriveVolts(double leftVolts, double rightVolts) {
+        leftLeader.setVoltage(leftVolts);
+        rightLeader.setVoltage(rightVolts);
+        drive.feed(); // Feed the motor safety
+
+        // Track commanded values for simulation (convert voltage to percent)
+        leftCommandedOutput = leftVolts / 12.0;
+        rightCommandedOutput = rightVolts / 12.0;
     }
 
     /** Stop the drivetrain */
@@ -249,7 +264,7 @@ public class DriveSubsystem extends SubsystemBase {
         odometry.resetPosition(
                 getGyroRotation2d(), getLeftDistanceMeters(), getRightDistanceMeters(), pose);
 
-        if (RobotBase.isSimulation()) { // TODO not sure about this
+        if (RobotBase.isSimulation()) {
             driveSim.setPose(pose);
         }
     }
@@ -303,7 +318,8 @@ public class DriveSubsystem extends SubsystemBase {
     }
 
     /**
-     * Get gyro angle as Rotation2d
+     * Get gyro angle as Rotation2d On real robot: Returns zero (encoder-only odometry) In
+     * simulation: Returns simulated gyro heading
      *
      * @return Gyro rotation
      */
@@ -311,12 +327,13 @@ public class DriveSubsystem extends SubsystemBase {
         if (RobotBase.isSimulation()) {
             return driveSim.getHeading();
         }
-        // Pigeon2 returns rotation directly
-        return pigeon.getRotation2d();
+        // Real robot: No gyro, return zero (odometry uses encoders only)
+        return new Rotation2d();
     }
 
     /**
-     * Get gyro angle in degrees
+     * Get gyro angle in degrees On real robot: Returns 0 (encoder-only odometry) In simulation:
+     * Returns simulated heading
      *
      * @return Gyro angle in degrees
      */
@@ -324,25 +341,26 @@ public class DriveSubsystem extends SubsystemBase {
         return getGyroRotation2d().getDegrees();
     }
 
-    /** Reset gyro to zero */
+    /** Reset gyro to zero On real robot: No-op (no gyro) In simulation: Resets simulated gyro */
     public void resetGyro() {
-        pigeon.reset();
         if (RobotBase.isSimulation()) {
-            pigeonSim.setRawYaw(0);
+            gyro.reset();
         }
+        // Real robot: Nothing to reset (no gyro)
     }
 
     /**
-     * Get the turn rate in degrees per second
+     * Get the turn rate in degrees per second On real robot: Returns 0 (no gyro) In simulation:
+     * Returns simulated turn rate
      *
      * @return Turn rate
      */
     public double getTurnRate() {
         if (RobotBase.isSimulation()) {
-            return Math.toDegrees(driveSim.getHeading().getRadians()); // TODO this is wrong
+            return gyro.getRate();
         }
-        // Phoenix 6: Use getAngularVelocityZWorld() instead of deprecated getRate()
-        return pigeon.getAngularVelocityZWorld().getValueAsDouble();
+        // Real robot: No gyro, return 0
+        return 0.0;
     }
 
     @Override
@@ -363,8 +381,7 @@ public class DriveSubsystem extends SubsystemBase {
         SmartDashboard.putNumber("Drive/Right Velocity (m/s)", speeds.rightMetersPerSecond);
         SmartDashboard.putNumber("Drive/Heading (deg)", getHeadingDegrees());
         SmartDashboard.putNumber("Drive/Turn Rate (deg/s)", getTurnRate());
-        SmartDashboard.putString("Drive/Pose (string)", getPose().toString());
-        SmartDashboard.putString("Drive/Pose (Pose2d)", getPose().toString());
+        SmartDashboard.putString("Drive/Pose", getPose().toString());
         SmartDashboard.putNumber("Drive/Left Current", leftLeader.getOutputCurrent());
         SmartDashboard.putNumber("Drive/Right Current", rightLeader.getOutputCurrent());
     }
@@ -374,10 +391,7 @@ public class DriveSubsystem extends SubsystemBase {
         if (RobotBase.isSimulation()) {
             // Use tracked commanded values instead of getAppliedOutput (which doesn't work in
             // REVLib sim)
-            double leftVoltage =
-                    leftCommandedOutput
-                            * 12.0; // TODO could potentially get simulated value for the battery
-            // level
+            double leftVoltage = leftCommandedOutput * 12.0;
             double rightVoltage = rightCommandedOutput * 12.0;
 
             // Debug telemetry - check if we're getting voltage
@@ -392,8 +406,8 @@ public class DriveSubsystem extends SubsystemBase {
             // Update the simulation forward in time
             driveSim.update(0.020); // 20ms timestep
 
-            // Update Pigeon2 simulation
-            pigeonSim.setRawYaw(driveSim.getHeading().getDegrees());
+            // Update gyro simulation
+            gyroSim.setAngle(-driveSim.getHeading().getDegrees());
 
             // More debug telemetry
             SmartDashboard.putNumber("Drive/Sim Left Current", driveSim.getLeftCurrentDrawAmps());
